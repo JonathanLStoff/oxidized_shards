@@ -4,7 +4,9 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 authors = ["Taylor Gratzer (@Nickardson)", "Jonathan Stoff (@JonathanLStoff)", "Rekkit Contributors"]
-repository = "https://github.com/JonathanLStoff/oxidized_shards"[lib]
+repository = "https://github.com/JonathanLStoff/oxidized_shards"
+
+[lib]
 name = "oxidized_shards_hooks"
 path = "src/lib.rs"
 
