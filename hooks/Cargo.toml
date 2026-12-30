@@ -1,13 +1,10 @@
-# Oxidized Shards' hooks against the checked-out horizon/ submodule (26.4.1). See planning/horizon-26.4.1.md.
 [package]
 name = "rekkit-oxidized_shards-hooks"
 version = "0.1.0"
 edition = "2024"
 publish = false
 authors = ["Taylor Gratzer (@Nickardson)", "Jonathan Stoff (@JonathanLStoff)", "Rekkit Contributors"]
-repository = "https://github.com/JonathanLStoff/oxidized_shards"
-
-[lib]
+repository = "https://github.com/JonathanLStoff/oxidized_shards"[lib]
 name = "oxidized_shards_hooks"
 path = "src/lib.rs"
 
@@ -21,7 +18,6 @@ log = "0.4"
 rekkit_core = { path = "../../../crates/rekkit_core" }
 
 [dev-dependencies]
-# `testing` lets a test register the mod as the game does and read what is refused.
 mod_api = { package = "horizon-mod-api", path = "../../../horizon/crates/horizon-mod-api", features = ["testing"] }
 
 [workspace]

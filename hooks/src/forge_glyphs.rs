@@ -1,12 +1,8 @@
-//! The glyphs around a soul forge: they fly to it from the soul crystals two blocks away, as an
-//! enchanting table's do from its bookshelves (`BlockSoulForge.randomDisplayTick`).
-
 use mod_api::*;
 use std::sync::OnceLock;
 
-/// How far the ring of columns is from the forge.
 const RING: i32 = 2;
-/// A column is looked at one time in this many.
+
 const CHANCE: i32 = 10;
 
 struct Keys {
@@ -17,7 +13,6 @@ struct Keys {
 
 static KEYS: OnceLock<Keys> = OnceLock::new();
 
-/// Attaches this module's parts.
 pub fn register(r: &mut dyn Registrar) {
     let _ = KEYS.set(Keys {
         forge: r.block_key("oxidized_shards:soul_forge"),
@@ -26,7 +21,6 @@ pub fn register(r: &mut dyn Registrar) {
     });
 }
 
-/// The client picked a block for a random display tick.
 pub fn block_animate_tick(host: &mut dyn ClientHost, event: &mut BlockAnimateTickEvent<'_>) {
     let Some(keys) = KEYS.get() else {
         return;
@@ -61,7 +55,6 @@ pub fn block_animate_tick(host: &mut dyn ClientHost, event: &mut BlockAnimateTic
     }
 }
 
-/// Whether `state` is one of `block`'s.
 fn is(host: &dyn ClientHost, state: BlockState, block: BlockKey) -> bool {
     matches!(
         host.block_states().matches(state, block, &[]),
@@ -69,7 +62,6 @@ fn is(host: &dyn ClientHost, state: BlockState, block: BlockKey) -> bool {
     )
 }
 
-/// What the glyphs need to know of a block.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Cell {
     Crystal,
@@ -77,17 +69,16 @@ enum Cell {
     Other,
 }
 
-/// The draws the glyphs make.
 trait Dice {
-    /// A whole number from 0 up to, not including, `bound`.
+
     fn below(&mut self, bound: i32) -> i32;
-    /// A number from 0 up to, not including, 1.
+
     fn unit(&mut self) -> f32;
 }
 
 impl Dice for LegacyRandom {
     fn below(&mut self, bound: i32) -> i32 {
-        // Only a bound under 1 is refused; `bound` itself then reads as a miss.
+
         self.next_int_bound(bound).unwrap_or(bound)
     }
 
@@ -96,19 +87,16 @@ impl Dice for LegacyRandom {
     }
 }
 
-/// The columns of the ring, as (dx, dz) from the forge.
 fn columns() -> impl Iterator<Item = (i32, i32)> {
     (-RING..=RING)
         .flat_map(|dx| (-RING..=RING).map(move |dz| (dx, dz)))
         .filter(|(dx, dz)| dx.abs() == RING || dz.abs() == RING)
 }
 
-/// The block between the forge and a crystal at `offset`, on the crystal's own height.
 fn midpoint([dx, dy, dz]: [i32; 3]) -> [i32; 3] {
     [dx / 2, dy, dz / 2]
 }
 
-/// The speed of each glyph of one display tick. `cell` tells the block at an offset from the forge.
 fn glyphs(dice: &mut impl Dice, cell: impl Fn([i32; 3]) -> Cell) -> Vec<[f64; 3]> {
     let mut speeds = Vec::new();
     for (dx, dz) in columns() {
@@ -137,7 +125,6 @@ fn glyphs(dice: &mut impl Dice, cell: impl Fn([i32; 3]) -> Cell) -> Vec<[f64; 3]
 mod tests {
     use super::*;
 
-    /// Looks at the columns whose number is in `looked`, and draws `unit` for every speed.
     struct Fixed {
         looked: Vec<usize>,
         asked: usize,
@@ -164,7 +151,6 @@ mod tests {
         }
     }
 
-    /// Crystals on the whole ring up to `height`, air within it.
     fn ringed([dx, dy, dz]: [i32; 3], height: i32) -> Cell {
         if dx.abs().max(dz.abs()) == 2 && dy < height {
             Cell::Crystal
@@ -226,7 +212,7 @@ mod tests {
         dice.looked = vec![0];
         let speeds = glyphs(&mut dice, |at| match at {
             [-2, 1, -2] => Cell::Crystal,
-            // Beside no crystal, a lower block in the way does not matter.
+
             [-1, 0, -1] => Cell::Other,
             _ => Cell::Air,
         });

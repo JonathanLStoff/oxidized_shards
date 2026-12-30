@@ -1,9 +1,3 @@
-//! The soul cage: a spawner driven by the shard inside it.
-//!
-//! [`Cage::tick`] is one server tick of the original's `TESoulCage`. It says when a [`Wave`] is
-//! due. The caller asks [`Wave::check_cap`] once, then the wave for one [`Try`] after the other,
-//! counting the crowd before each, and hands the wave back to [`Cage::end_wave`].
-
 use rekkit_core::grid::BlockPos;
 use rekkit_core::hooks::ModBlockEntity;
 use rekkit_core::util::XorShift64;
@@ -11,24 +5,20 @@ use rekkit_core::util::XorShift64;
 use crate::shard::Soul;
 
 pub const MAX_TIER: u32 = 5;
-/// Below this tier a cage needs a player near and its mobs may despawn.
+
 const FREE_TIER: u32 = 3;
-/// How near the player must be to the cage's centre, in blocks.
+
 pub const PLAYER_RANGE: f64 = 16.0;
 
-/// The port's own limit, as mobs of [`FREE_TIER`] and up never despawn: with this many living
-/// cage-made mobs in [`in_cap_range`], a wave of such a tier is lost.
 pub const MOB_CAP: u32 = 200;
-/// How far from the cage's centre mobs count for [`MOB_CAP`], sideways, in blocks.
+
 pub const CAP_RANGE: f64 = 128.0;
 
-/// How far the crowd is counted around the cage's block, sideways and up and down.
 const CROWD_SIDE: f64 = 8.0;
 const CROWD_HEIGHT: f64 = 4.0;
-/// How far from the cage's corner a mob may appear sideways.
+
 const SPREAD: f64 = 4.0;
 
-/// Mobs in a wave of this tier.
 pub fn mob_count(tier: u32) -> u32 {
     match tier {
         ..=1 => 2,
@@ -37,7 +27,6 @@ pub fn mob_count(tier: u32) -> u32 {
     }
 }
 
-/// Ticks from one wave of this tier to the next.
 pub fn delay(tier: u32) -> u32 {
     match tier {
         ..=1 => 400,
@@ -47,27 +36,24 @@ pub fn delay(tier: u32) -> u32 {
     }
 }
 
-/// What a shard put into the cage.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Filling {
     pub soul: Soul,
-    /// 1 to [`MAX_TIER`].
+
     pub tier: u32,
 }
 
-/// A soul cage's state.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Cage {
     pub filling: Option<Filling>,
-    /// The redstone signal as last read: on a neighbour's change and on filling.
+
     pub signal: bool,
-    /// Ticks waited since the last wave.
+
     counter: u32,
 }
 
 impl Cage {
-    /// Puts a shard's mob in, in place of any other; the next tick makes a wave. `signal` is the
-    /// redstone signal at the cage at this moment.
+
     pub fn fill(&mut self, mob: &str, special: bool, tier: u32, signal: bool) {
         let tier = tier.clamp(1, MAX_TIER);
         self.signal = signal;
@@ -81,12 +67,6 @@ impl Cage {
         self.counter = delay(tier);
     }
 
-    /// One tick. `player_near` is whether a player is within [`PLAYER_RANGE`]. A wave that finds
-    /// no player is lost: the whole delay runs again, and one tick more, as this one is not
-    /// counted. A wave under a signal that stops it is given all the same: it has no try, but a
-    /// full crowd costs it the tick like any other.
-    ///
-    /// Hand a wave to [`Cage::end_wave`] when it is over.
     pub fn tick(&mut self, player_near: bool) -> Option<Wave> {
         let tier = self.filling.as_ref()?.tier;
         let due = self.counter >= delay(tier);
@@ -102,15 +82,12 @@ impl Cage {
         due.then(|| Wave::new(tier, silenced))
     }
 
-    /// Ends the wave that this tick's [`Cage::tick`] gave. If the crowd or the cap stopped it, even
-    /// after some of its mobs, the tick is not counted and the next wave comes one tick later.
     pub fn end_wave(&mut self, wave: &Wave) {
         if wave.lost {
             self.counter = 0;
         }
     }
 
-    /// Writes all but the counter, under the original's names.
     pub fn save(&self, to: &mut ModBlockEntity) {
         let (mob, special, tier) = self.filling.as_ref().map_or(("", false, 0), |f| {
             (f.soul.mob.as_str(), f.soul.special, f.tier)
@@ -132,8 +109,6 @@ impl Cage {
         }
     }
 
-    /// Reads what [`Cage::save`] wrote. The wait starts anew, and the wave's count and delay
-    /// follow from the tier. Without a mob or a tier the cage is empty.
     pub fn load(from: &ModBlockEntity) -> Self {
         let text = |name: &str| from.nbt.get(name).map_or("", String::as_str);
         let mob = text("mobType");
@@ -152,25 +127,23 @@ impl Cage {
     }
 }
 
-/// Where one mob of a wave is tried. A bad place loses that mob.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Try {
     pub x: f64,
     pub y: f64,
     pub z: f64,
-    /// Degrees, 0 to 360.
+
     pub yaw: f32,
 }
 
-/// A wave under way.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Wave {
     tier: u32,
-    /// Tries left.
+
     left: u32,
-    /// Whether the signal keeps its mobs from appearing.
+
     silenced: bool,
-    /// Whether the crowd or the cap stopped it.
+
     lost: bool,
 }
 
@@ -189,34 +162,26 @@ impl Wave {
         self.lost = true;
     }
 
-    /// Stops the wave if [`MOB_CAP`] is reached; to be asked before the first try. `cage_mobs`
-    /// counts the living cage-made mobs [`in_cap_range`]; it is called only for a tier with a cap,
-    /// and not for a wave that makes no mobs because of the signal.
     pub fn check_cap(&mut self, cage_mobs: impl FnOnce() -> u32) {
         if self.persistent() && !self.silenced && cage_mobs() >= MOB_CAP {
             self.lose();
         }
     }
 
-    /// The crowd at which the wave stops.
     pub fn crowd_limit(&self) -> u32 {
         2 * mob_count(self.tier)
     }
 
-    /// Whether this wave's mobs never despawn.
     pub fn persistent(&self) -> bool {
         self.tier >= FREE_TIER
     }
 
-    /// Whether a mob needs only room and no liquid, not the light and ground of its kind.
     pub fn ignores_rules(&self) -> bool {
         self.tier == MAX_TIER
     }
 
-    /// The place of the wave's next mob, or `None` when the wave is over. `crowd` is the number
-    /// of its mob in [`crowd_box`] now, those of this wave included.
     pub fn next_try(&mut self, cage: BlockPos, crowd: u32, rng: &mut XorShift64) -> Option<Try> {
-        // A wave with no try left is over, not lost, however full the crowd is now.
+
         if self.left == 0 {
             return None;
         }
@@ -225,7 +190,7 @@ impl Wave {
             return None;
         }
         if self.silenced {
-            // No mob joins the crowd, so counting it once answers for every try.
+
             self.left = 0;
             return None;
         }
@@ -238,7 +203,6 @@ impl Wave {
     }
 }
 
-/// The box in which a cage's crowd is counted: its lowest and its highest corner.
 pub fn crowd_box(cage: BlockPos) -> ([f64; 3], [f64; 3]) {
     let grow = [CROWD_SIDE, CROWD_HEIGHT, CROWD_SIDE];
     let corner = [cage.0, cage.1, cage.2].map(f64::from);
@@ -248,18 +212,15 @@ pub fn crowd_box(cage: BlockPos) -> ([f64; 3], [f64; 3]) {
     )
 }
 
-/// Whether a mob at `x`, `z` counts for the [`MOB_CAP`] of this cage. Its height does not matter.
 pub fn in_cap_range(cage: BlockPos, x: f64, z: f64) -> bool {
     let (dx, dz) = (x - f64::from(cage.0) - 0.5, z - f64::from(cage.2) - 0.5);
     dx * dx + dz * dz <= CAP_RANGE * CAP_RANGE
 }
 
-/// From 0 up to but not including 1.
 fn unit(rng: &mut XorShift64) -> f64 {
     (rng.next_u64() >> 11) as f64 / (1u64 << 53) as f64
 }
 
-/// Sideways distance from the cage's corner, most often small.
 fn offset(rng: &mut XorShift64) -> f64 {
     (unit(rng) - unit(rng)) * SPREAD
 }
@@ -270,7 +231,7 @@ mod tests {
 
     const COW: &str = "minecraft:cow";
     const POS: BlockPos = BlockPos(10, 64, -20);
-    /// Tier, mobs a wave, ticks between waves.
+
     const TIERS: [(u32, u32, u32); 5] = [
         (1, 2, 400),
         (2, 4, 200),
@@ -285,14 +246,12 @@ mod tests {
         cage
     }
 
-    /// The ticks, counted from 1, in which the cage makes a wave that may have mobs.
     fn waves(cage: &mut Cage, ticks: u32, near: bool) -> Vec<u32> {
         (1..=ticks)
             .filter(|_| cage.tick(near).is_some_and(|wave| !wave.silenced))
             .collect()
     }
 
-    /// Runs a wave in which every try gives a mob; returns the mobs it made.
     fn run(mut wave: Wave, crowd: u32) -> u32 {
         let mut rng = XorShift64::new(7);
         let mut made = 0;
@@ -328,7 +287,7 @@ mod tests {
         for (tier, _, period) in TIERS {
             let mut cage = filled(tier, false);
             assert_eq!(cage.tick(false).is_some(), tier >= 3, "tier {tier}");
-            // The player comes at once, yet the whole delay runs, and the lost tick on top.
+
             let next = if tier < 3 { period + 1 } else { period };
             assert_eq!(waves(&mut cage, period + 1, true), [next], "tier {tier}");
         }
@@ -338,7 +297,7 @@ mod tests {
     fn a_full_crowd_costs_a_tick_more() {
         let mut rng = XorShift64::new(7);
         for (tier, count, period) in TIERS {
-            // The crowd is full at the first try, or only after one mob.
+
             for before in 0..2 {
                 let mut cage = filled(tier, false);
                 let mut wave = cage.tick(true).unwrap();
@@ -475,7 +434,7 @@ mod tests {
 
             let mut loaded = Cage::load(&saved);
             assert_eq!(loaded.filling, cage.filling);
-            // The counter starts at 0, as in the original: `period` idle ticks, then the wave.
+
             assert_eq!(waves(&mut loaded, period + 1, true), [period + 1]);
         }
     }

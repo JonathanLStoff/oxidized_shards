@@ -1,5 +1,3 @@
-//! Oxidized Shards on the engine, run by the `souls` crate's rules.
-
 mod cage;
 mod cage_look;
 mod collection;
@@ -97,7 +95,6 @@ mod tests {
     use mod_api::__private::part_tests::install_parts_fixture;
     use mod_api::testing::with_mods;
 
-    /// One refusal at registration stops the game.
     #[test]
     fn nothing_the_mod_registers_is_refused() {
         let mods = || vec![ModEntry::new("oxidized_shards", Box::new(SoulShards))];
@@ -105,7 +102,6 @@ mod tests {
         assert_eq!(installed, Ok(()));
     }
 
-    /// Registers `ours`, or nothing, then the recipe serializer `name` once more.
     struct Again {
         ours: Option<SoulShards>,
         name: String,
@@ -133,8 +129,6 @@ mod tests {
         install_parts_fixture(&mods).map_err(|error| format!("{error:?}"))
     }
 
-    /// The game skips a recipe file whose serializer is not registered. The engine does not list
-    /// the registered ones, but refuses a second one of the same name.
     #[test]
     fn every_recipe_type_of_the_content_is_registered() {
         let folder = concat!(

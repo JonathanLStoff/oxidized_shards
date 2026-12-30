@@ -1,6 +1,6 @@
 # Oxidized Shards
 
-Rust port of **Soul Shards** by ShadwDrgn.
+Collect the souls of the mobs you kill in a shard, then put it in a soul cage to make a spawner.
 
 ## Screenshots
 
@@ -9,7 +9,7 @@ Rust port of **Soul Shards** by ShadwDrgn.
 
 ## Installing
 
-Install `oxidized_shards` from the **Horizon Launcher** Mods browser or download the latest `.hmod` release from [`JonathanLStoff/rekkit` releases](https://github.com/JonathanLStoff/rekkit/releases/tag/oxidized_shards) and place it in `horizon-native-mods/`.
+Install `oxidized_shards` from the **Horizon Launcher** Mods browser or download the latest `.hmod` release from [Releases](https://github.com/JonathanLStoff/oxidized_shards/releases/latest) and place it in `horizon-native-mods/`.
 
 ## Building from Source
 

@@ -1,9 +1,6 @@
-//! Keeps a line that every wave of a cage would repeat to once per cause.
-
 use std::collections::BTreeSet;
 use std::sync::{Mutex, PoisonError};
 
-/// The causes one log line was written for since the game started.
 pub struct Told(Mutex<BTreeSet<String>>);
 
 impl Told {
@@ -11,7 +8,6 @@ impl Told {
         Self(Mutex::new(BTreeSet::new()))
     }
 
-    /// Whether `cause` is new; from then on it is not.
     pub fn first(&self, cause: &str) -> bool {
         let mut told = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         !told.contains(cause) && told.insert(cause.to_string())

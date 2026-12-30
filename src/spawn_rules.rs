@@ -1,19 +1,13 @@
-//! The spawn rules: whether a cage's mob may appear at a place.
-//!
-//! The engine cannot be asked, so these are the original game's rules as a table by mob. Up to
-//! tier 4 a mob follows its own rule; at tier 5 room for it is enough.
-
 use rekkit_core::util::XorShift64;
 
 use crate::cage::MAX_TIER;
 
-/// Width and height of the smallest slime and magma cube.
 const SLIME_SIZE: f32 = 0.52;
-/// What a thunderstorm takes from the sky's light for monsters of the dark, whatever the hour.
+
 const THUNDER_DARKENING: i32 = 10;
-/// Animals need more light than this.
+
 const ANIMAL_LIGHT: i32 = 8;
-/// How near a player keeps silverfish away, in blocks.
+
 const SILVERFISH_SHY: f64 = 5.0;
 const DAY: i64 = 24_000;
 
@@ -21,59 +15,52 @@ const GRASS: &str = "minecraft:grass_block";
 const STONE: &str = "minecraft:stone";
 const SWAMP: &str = "minecraft:swamp";
 
-/// What the rules read of the world around one try. The "box" is the mob's, of the size
-/// [`box_of`] gave, its feet at the position. Each read is made only when a rule needs it.
 pub trait Place {
-    /// Whether a block's collision reaches into the box.
+
     fn has_collision(&self) -> bool;
-    /// Whether any cell of the box holds a liquid.
+
     fn has_liquid(&self) -> bool;
-    /// Whether a mob, player, boat, minecart, lit TNT or falling block is in the box.
+
     fn has_entity(&self) -> bool;
-    /// The sky's light at the feet, 0 to 15, as under a clear noon sky: neither the hour nor the
-    /// weather is taken off. Animals go by this and [`Place::block_light`] alone.
+
     fn sky_light(&self) -> i32;
-    /// The light of blocks at the feet, 0 to 15.
+
     fn block_light(&self) -> i32;
-    /// What the hour and the weather, a thunderstorm's too, take from the sky's light.
+
     fn sky_darkening(&self) -> i32;
-    /// Whether there is a thunderstorm. Only monsters that need the dark ask: for them it takes
-    /// a fixed amount in place of [`Place::sky_darkening`].
+
     fn is_thundering(&self) -> bool;
-    /// Whether the level's difficulty is peaceful.
+
     fn is_peaceful(&self) -> bool;
-    /// Whether the level is a superflat world.
+
     fn is_flat(&self) -> bool;
-    /// What [`is_bat_season`] says of the computer's date.
+
     fn is_bat_season(&self) -> bool;
-    /// The [`slime_size`] of the box, asked for slimes only.
+
     fn slime_size(&self) -> u32;
     fn is_nether(&self) -> bool;
-    /// The biome's id.
+
     fn biome(&self) -> String;
     fn is_slime_chunk(&self) -> bool;
-    /// The id of the block under the feet.
+
     fn block_below(&self) -> String;
-    /// Blocks to the nearest player, if there is one.
+
     fn player_distance(&self) -> Option<f64>;
-    /// The height of the block the feet are in.
+
     fn y(&self) -> i32;
-    /// The level's day time in ticks, all days counted.
+
     fn day_time(&self) -> i64;
-    /// Whether the game counts this kind among the enemies.
+
     fn is_enemy(&self, kind: &str) -> bool;
-    /// Whether the game counts this kind among the animals.
+
     fn is_animal(&self, kind: &str) -> bool;
 }
 
-/// Whether a cage of `tier` may spawn `kind` at `place`.
 pub fn may_spawn(kind: &str, tier: u32, place: &impl Place, rng: &mut XorShift64) -> bool {
-    // Room first: at tier 5 it settles nearly every try without a look at the light.
+
     (tier >= MAX_TIER && has_room(place)) || own_rule(kind, place, rng)
 }
 
-/// Width and height of the box to try for `kind`, whose type has the given ones. Slimes and
-/// magma cubes come in three sizes; the mob that spawns must get the [`slime_size`] of this box.
 pub fn box_of(kind: &str, width: f32, height: f32, rng: &mut XorShift64) -> (f32, f32) {
     match kind {
         "minecraft:slime" | "minecraft:magma_cube" => {
@@ -84,19 +71,15 @@ pub fn box_of(kind: &str, width: f32, height: f32, rng: &mut XorShift64) -> (f32
     }
 }
 
-/// The size, 1, 2 or 4, of a slime or magma cube whose box from [`box_of`] is this wide; `None`
-/// for any other kind.
 pub fn slime_size(kind: &str, width: f32) -> Option<u32> {
     matches!(kind, "minecraft:slime" | "minecraft:magma_cube")
         .then(|| (width / SLIME_SIZE).round() as u32)
 }
 
-/// Whether bats are bolder on this day, months from 1: from 20 October to 3 November.
 pub fn is_bat_season(month: u32, day: u32) -> bool {
     (month == 10 && day >= 20) || (month == 11 && day <= 3)
 }
 
-/// The month and the day of the month, both from 1, so many days after 1 January 1970.
 pub fn month_and_day(mut days: u64) -> (u32, u32) {
     let mut year = 1970;
     let leap = loop {
@@ -120,13 +103,11 @@ pub fn month_and_day(mut days: u64) -> (u32, u32) {
     (month, days as u32 + 1)
 }
 
-/// The part of the moon that is lit, 0 to 1.
 pub fn moon_fullness(day_time: i64) -> f64 {
     let phase = day_time.div_euclid(DAY).rem_euclid(8);
     (phase - 4).abs() as f64 / 4.0
 }
 
-/// The mob's own rule.
 fn own_rule(kind: &str, place: &impl Place, rng: &mut XorShift64) -> bool {
     match vanilla(kind) {
         "minecraft:zombie"
@@ -178,7 +159,6 @@ fn own_rule(kind: &str, place: &impl Place, rng: &mut XorShift64) -> bool {
     }
 }
 
-/// The game's mob whose rule `kind` follows: for the mod's own five the one they are made after.
 fn vanilla(kind: &str) -> &str {
     match kind {
         "oxidized_shards:spawned_blaze" => "minecraft:blaze",
@@ -190,32 +170,26 @@ fn vanilla(kind: &str) -> &str {
     }
 }
 
-/// From 0 up to but not including `n`.
 fn below(rng: &mut XorShift64, n: u64) -> i32 {
     (rng.next_u64() % n) as i32
 }
 
-/// Nothing solid, no one and no liquid in the way.
 fn has_room(place: &impl Place) -> bool {
     !place.has_collision() && !place.has_entity() && !place.has_liquid()
 }
 
-/// The light at the feet with `darkening` taken from the sky's.
 fn light_less(place: &impl Place, darkening: i32) -> i32 {
     place.block_light().max(place.sky_light() - darkening)
 }
 
-/// The light at the feet at this hour, in this weather.
 fn light(place: &impl Place) -> i32 {
     light_less(place, place.sky_darkening())
 }
 
-/// The light at the feet whatever the hour and the weather.
 fn full_light(place: &impl Place) -> i32 {
     light_less(place, 0)
 }
 
-/// Dark enough for a monster: the darker, the likelier.
 fn is_dark(place: &impl Place, rng: &mut XorShift64) -> bool {
     if place.sky_light() > below(rng, 32) {
         return false;
@@ -228,12 +202,10 @@ fn is_dark(place: &impl Place, rng: &mut XorShift64) -> bool {
     light_less(place, darkening) <= below(rng, 8)
 }
 
-/// At most half bright, which the Nether's own glow reaches one level sooner.
 fn is_dim(place: &impl Place) -> bool {
     light(place) <= if place.is_nether() { 11 } else { 12 }
 }
 
-/// Grass in a bright enough place, by night as by day.
 fn is_pasture(place: &impl Place) -> bool {
     place.block_below() == GRASS && full_light(place) > ANIMAL_LIGHT
 }
@@ -246,7 +218,7 @@ fn is_slime_swamp(place: &impl Place, rng: &mut XorShift64) -> bool {
     (51..=69).contains(&place.y())
         && place.biome() == SWAMP
         && rng.one_in(2)
-        // The fullness is in quarters.
+
         && f64::from(below(rng, 4)) < 4.0 * moon_fullness(place.day_time())
         && light(place) <= below(rng, 8)
 }
@@ -275,7 +247,6 @@ mod tests {
     ];
     const ANIMALS: [&str; 6] = ["sheep", "cow", "mooshroom", "chicken", "pig", "wolf"];
 
-    /// A dark, empty room on stone at y 64, at noon, on normal difficulty.
     #[derive(Clone)]
     struct Room {
         collision: bool,
@@ -390,7 +361,6 @@ mod tests {
         }
     }
 
-    /// The share of tries at tier 4 that may spawn.
     fn share(mob: &str, room: &Room) -> f64 {
         let kind = format!("minecraft:{mob}");
         let mut rng = XorShift64::new(99);
@@ -413,7 +383,6 @@ mod tests {
         }
     }
 
-    /// The room with a block, with someone and with a liquid in it.
     fn blocked(room: &Room) -> [Room; 3] {
         let mut rooms = [room.clone(), room.clone(), room.clone()];
         rooms[0].collision = true;
@@ -447,10 +416,10 @@ mod tests {
             ..Room::default()
         };
         assert_eq!(share("zombie", &open), 0.0);
-        // Night: 4 of the light is left, and the sky itself stops 15 in 32.
+
         open.darkening = 11;
         near(share("zombie", &open), 17.0 / 32.0 * 0.5);
-        // A storm by day: 5 is left.
+
         open.darkening = 0;
         open.thunder = true;
         near(share("zombie", &open), 17.0 / 32.0 * 3.0 / 8.0);
@@ -458,7 +427,7 @@ mod tests {
 
     #[test]
     fn only_monsters_of_the_dark_take_a_storm_as_10() {
-        // A storm at noon that takes 5 of the sky's 15: 10 is left, but 5 for a zombie.
+
         let mut storm = Room {
             sky: 15,
             darkening: 5,
@@ -469,11 +438,11 @@ mod tests {
         near(share("zombie", &storm), 17.0 / 32.0 * 3.0 / 8.0);
         assert_eq!(share("blaze", &storm), 1.0);
         assert_eq!(share("silverfish", &storm), 1.0);
-        // With 13 left these two stay away; a fixed 10 would let them in.
+
         storm.darkening = 2;
         assert_eq!(share("blaze", &storm), 0.0);
         assert_eq!(share("silverfish", &storm), 0.0);
-        // The same for a slime and a bat, at 8 left where a fixed 10 would leave none.
+
         storm.sky = 10;
         storm.y = 60;
         storm.biome = SWAMP;
@@ -628,11 +597,11 @@ mod tests {
             (59, (3, 1)),
             (364, (12, 31)),
             (365, (1, 1)),
-            // 2000 and 2024 are leap years.
+
             (11_016, (2, 29)),
             (19_782, (2, 29)),
             (19_783, (3, 1)),
-            // 20 October and 3 November 2024.
+
             (20_016, (10, 20)),
             (20_030, (11, 3)),
         ] {
@@ -724,7 +693,7 @@ mod tests {
 
     #[test]
     fn every_rule_needs_room() {
-        // A place where each of these may spawn when nothing is in the way.
+
         let dark = Room {
             y: 30,
             slime_chunk: true,

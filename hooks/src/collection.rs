@@ -1,5 +1,3 @@
-//! Souls collected when a mob dies.
-
 use mod_api::*;
 use souls::shard::{self as rules, Pick, SEARCHED_SLOTS, Slot, Soul};
 
@@ -8,13 +6,10 @@ use crate::{shard, spawned_mobs};
 const BLANK: &str = "oxidized_shards:blank_soul_shard";
 const SOUL_STEALER: &str = "oxidized_shards:soul_stealer";
 
-/// What a blast hurts with; the engine names a player for the ones they lit.
 const EXPLOSIONS: [&str; 2] = ["minecraft:explosion", "minecraft:player_explosion"];
 
-/// Attaches this module's parts.
 pub fn register(_: &mut dyn Registrar) {}
 
-/// A mob or player is about to die: a player's kill goes to one of their shards.
 pub fn living_death(host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) -> Flow {
     if host.entity_type_in_tag(event.kind, shard::GIVES_SOULS) {
         collect(host, event);
@@ -70,8 +65,6 @@ fn collect(host: &mut dyn ServerHost, event: &LivingDeathEvent<'_>) -> Option<()
     Some(())
 }
 
-/// The entity a kill counts for: none if nobody caused it (0), and none for an explosion, whose
-/// damage named nobody in 1.4.7.
 fn killer(damage_type: &str, causing: i32) -> Option<u32> {
     if EXPLOSIONS.contains(&damage_type) {
         return None;
@@ -79,7 +72,6 @@ fn killer(damage_type: &str, causing: i32) -> Option<u32> {
     u32::try_from(causing).ok().filter(|id| *id != 0)
 }
 
-/// Drops the new shard at the player's feet, to be picked up at once.
 fn throw(host: &mut dyn ServerHost, player: EntityRef, stack: ItemStack) -> Option<()> {
     let level = player.level(&*host)?;
     let [x, y, z] = player.position(&*host)?;
@@ -89,7 +81,6 @@ fn throw(host: &mut dyn ServerHost, player: EntityRef, stack: ItemStack) -> Opti
     Some(())
 }
 
-/// The stack as the search sees it.
 fn seen(host: &dyn Host, stack: &ItemStack) -> Slot {
     if shard::is_shard(stack) {
         Slot::Shard(shard::read(stack))
@@ -100,7 +91,6 @@ fn seen(host: &dyn Host, stack: &ItemStack) -> Slot {
     }
 }
 
-/// The searched slots in order, from the inventory's filled ones.
 fn searched(held: impl Iterator<Item = (u32, Slot)>) -> Vec<Slot> {
     let mut slots = vec![Slot::Other; SEARCHED_SLOTS];
     for (at, slot) in held {

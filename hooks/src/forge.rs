@@ -1,8 +1,3 @@
-//! The soul forge's block: its tick, its slots, its recipes and the shift-click of its menu.
-//!
-//! The rules of a tick are `souls::forge`'s. The menu `oxidized_shards:soul_forge` is content, its
-//! screen is `forge_screen`'s.
-
 use std::collections::HashSet;
 use std::ops::Range;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -14,55 +9,44 @@ use souls::forge::{FUEL, FUEL_ITEM, Forge, INPUT, OUTPUT, SLOTS, Smelt};
 use crate::forge_screen;
 
 const NAME: &str = "soul_forge";
-/// The block, its block entity, its menu and its recipe type.
+
 pub const ID: &str = "oxidized_shards:soul_forge";
 
-/// The menu's data slots, in order.
 pub const DATA_FUEL: usize = 0;
 pub const DATA_FUEL_TOTAL: usize = 1;
 pub const DATA_PROGRESS: usize = 2;
 pub const DATA_TIME: usize = 3;
 
-/// The menu's slots after the forge's own: the player's 27 main slots, then the hotbar.
 const MAIN: Range<usize> = SLOTS..SLOTS + 27;
 const HOTBAR: Range<usize> = MAIN.end..MAIN.end + 9;
 
-/// The most the forge and the player's inventory hold in a slot.
 const SLOT_LIMIT: u32 = 64;
 
-/// Ticks after which a shift-click that no tick of its forge took is forgotten.
 const CLICK_LIFE: i64 = 2;
 
-/// One recipe of the forge: the items it takes, and what it does with one.
 struct Recipe {
     inputs: HashSet<String>,
     smelt: Smelt,
 }
 
-/// The recipes in force; `None` until a forge asks for them.
 static RECIPES: Mutex<Option<Arc<[Recipe]>>> = Mutex::new(None);
 
-/// A shift-click waiting for its forge's tick.
 struct Click {
     dimension: DimensionKey,
     pos: [i32; 3],
     player: u128,
-    /// The menu's slot, and what it held.
+
     slot: usize,
     held: ItemStack,
     time: i64,
 }
 
-/// `menu_quick_move` cannot leave the clicked slot empty (a stack is never 0), so a whole stack
-/// moved there would also stay behind. The click is only noted; the forge's tick moves it.
 static CLICKS: Mutex<Vec<Click>> = Mutex::new(Vec::new());
 
 fn lock<T>(what: &Mutex<T>) -> MutexGuard<'_, T> {
     what.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The data packs were read, for a new world or by `/reload`: the recipes are read again when a
-/// forge next needs them.
 pub fn tags_updated(_: HostSide, event: &TagsUpdatedEvent) {
     if matches!(event.cause, TagsUpdateCause::ServerDataLoad { .. }) {
         *lock(&RECIPES) = None;
@@ -70,7 +54,6 @@ pub fn tags_updated(_: HostSide, event: &TagsUpdatedEvent) {
     }
 }
 
-/// The recipes in force, from the cache or the engine's table.
 fn recipes(game: &Game) -> Arc<[Recipe]> {
     let mut cache = lock(&RECIPES);
     if let Some(known) = &*cache {
@@ -102,8 +85,6 @@ fn parse(game: &Game, recipe: &mod_api::Recipe) -> Option<Recipe> {
     })
 }
 
-/// Which of a menu slot's stacks go where: the slots tried, and whether from the last one back.
-/// `ContainerSoulForge#b`, but that asked for a vanilla furnace's items and fuels, not the forge's.
 fn route(slot: usize, smelts: bool, burns: bool) -> (Range<usize>, bool) {
     if slot == OUTPUT {
         (MAIN.start..HOTBAR.end, true)
@@ -120,17 +101,14 @@ fn route(slot: usize, smelts: bool, burns: bool) -> (Range<usize>, bool) {
     }
 }
 
-/// What a slot is to a stack that looks for a place.
 #[derive(Clone, Copy)]
 enum Place {
     Empty,
-    /// Holds this many of the same.
+
     Alike(u32),
     Other,
 }
 
-/// Shares `count` out over `places`, first onto what is alike, then into the first empty one:
-/// the place and how many it gets.
 fn deal(mut count: u32, most: u32, places: &[Place]) -> Vec<(usize, u32)> {
     let mut out = Vec::new();
     for (index, place) in places.iter().enumerate() {
@@ -152,7 +130,6 @@ fn deal(mut count: u32, most: u32, places: &[Place]) -> Vec<(usize, u32)> {
     out
 }
 
-/// The slot of the player's inventory behind a menu slot from `MAIN` on.
 fn player_slot(slot: usize) -> usize {
     if slot < HOTBAR.start {
         slot - MAIN.start + 9
@@ -161,7 +138,6 @@ fn player_slot(slot: usize) -> usize {
     }
 }
 
-/// Whether the forge smelts it, and whether the forge burns it.
 fn uses(game: &Game, stack: &ItemStack) -> (bool, bool) {
     let item = game.stack(stack).item;
     let smelts = recipes(game)
@@ -170,7 +146,6 @@ fn uses(game: &Game, stack: &ItemStack) -> (bool, bool) {
     (smelts, item == FUEL_ITEM)
 }
 
-/// Moves what was shift-clicked, all or nothing; true if one of the forge's slots changed.
 fn quick_move(game: &mut Game, items: &mut [Option<ItemStack>], click: &Click) -> bool {
     let Some(player) = game.host.player(click.player) else {
         return false;
@@ -178,7 +153,7 @@ fn quick_move(game: &mut Game, items: &mut [Option<ItemStack>], click: &Click) -
     let Some(carried) = player.inventory_slots(&*game.host) else {
         return false;
     };
-    // The whole menu, in its own order.
+
     let mut slots = items.to_vec();
     slots.resize(HOTBAR.end, None);
     for (slot, held) in slots.iter_mut().enumerate().skip(MAIN.start) {
@@ -249,7 +224,6 @@ fn quick_move(game: &mut Game, items: &mut [Option<ItemStack>], click: &Click) -
     changed
 }
 
-/// The clicks waiting for the forge at `pos`, oldest first.
 fn clicks_at(game: &Game, pos: [i32; 3]) -> Vec<Click> {
     let mut waiting = lock(&CLICKS);
     if waiting.is_empty() {
@@ -265,14 +239,11 @@ fn clicks_at(game: &Game, pos: [i32; 3]) -> Vec<Click> {
     mine
 }
 
-/// Runs one tick: the block's `lit` after it. That is the forge's own rule, not whether fuel is
-/// left, so the front stays lit between two essences.
 fn advance(forge: &mut Forge, smelt: Option<&Smelt>) -> &'static str {
     forge.tick(smelt);
     if forge.is_lit() { "true" } else { "false" }
 }
 
-/// The forge's block entity.
 struct SoulForge;
 
 #[mod_api::horizon_part]
@@ -285,7 +256,7 @@ impl BlockEntityPart for SoulForge {
     }
 
     fn block_entity(&self, _: LevelSide, _: &mut BlockEntityEvent<'_>) -> Option<Compound> {
-        // Numbers, as the original saved them: what is written later keeps their type.
+
         let mut nbt = Compound::default();
         for name in [
             "burnTime",
@@ -366,14 +337,13 @@ impl BlockEntityPart for SoulForge {
             held: event.stack.clone(),
             time: game.game_time(),
         });
-        // Taken with nothing moved yet: the slot keeps its stack until the tick.
+
         Flow::Cancel
     }
 }
 
-/// Attaches this module's parts.
 pub fn register(r: &mut dyn Registrar) {
-    // Without its type and serializer the game skips every recipe file of the forge.
+
     r.register_recipe_type(ID);
     r.register_raw_recipe_serializer(ID, ID);
     let entity = r.block_entity_type(NAME).blocks(&[NAME]).build();
@@ -403,7 +373,7 @@ mod tests {
         assert_eq!(route(OUTPUT, true, true), (3..39, true));
         assert_eq!(route(INPUT, true, false), (3..39, false));
         assert_eq!(route(FUEL, false, true), (3..39, false));
-        // what is smelted goes to the input, also when it burns
+
         assert_eq!(route(3, true, true), (0..1, false));
         assert_eq!(route(38, false, true), (1..2, false));
         assert_eq!(route(29, false, false), (30..39, false));
@@ -416,8 +386,6 @@ mod tests {
         assert_eq!(slots, [9, 35, 0, 8]);
     }
 
-    /// The block's `lit` on each tick of 9 ore over this much essence, saved and loaded between
-    /// ticks as the block entity is.
     fn fronts(essence: u32) -> Vec<&'static str> {
         use rekkit_core::inventory::ItemStack;
 
@@ -442,7 +410,7 @@ mod tests {
     #[test]
     fn the_front_stays_lit_between_two_essences() {
         assert!(fronts(2).iter().all(|lit| *lit == "true"));
-        // The last essence ends in tick 1601 as it finishes a smelt; dark from the next.
+
         let last = fronts(1);
         assert!(last[..1601].iter().all(|lit| *lit == "true"));
         assert!(last[1601..].iter().all(|lit| *lit == "false"));

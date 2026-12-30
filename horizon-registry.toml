@@ -6,7 +6,7 @@ summary = "Collect the souls of the mobs you kill in a shard, then put it in a s
 description = """
 # Oxidized Shards
 
-Rust port of **Soul Shards** by ShadwDrgn.
+Collect the souls of the mobs you kill in a shard, then put it in a soul cage to make a spawner.
 """
 authors = ["Taylor Gratzer (@Nickardson)", "Jonathan Stoff (@JonathanLStoff)", "Rekkit Contributors"]
 license = "MIT"

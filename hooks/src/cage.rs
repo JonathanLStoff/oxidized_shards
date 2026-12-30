@@ -1,8 +1,3 @@
-//! The soul cage's block: its waves, its signal, its filling by a shard and the shard it gives back.
-//!
-//! When a wave is due and where its mobs are tried is `souls::cage`'s, whether one may appear
-//! there `souls::spawn_rules`'. This module reads the world for both.
-
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -18,27 +13,24 @@ use crate::told::Told;
 use crate::{shard, spawned_mobs};
 
 const NAME: &str = "soul_cage";
-/// The block and its block entity.
+
 pub const ID: &str = "oxidized_shards:soul_cage";
 
 const THE_END: &str = "minecraft:the_end";
 
-/// What the client needs to draw the mob inside, under the names it is saved by.
 const SHOWN: [&str; 3] = ["mobType", "special", "tier"];
 
-/// The spawner's flames, around the cage.
 const FLAMES: i32 = 2004;
-/// The puff around a mob that a spawner made.
+
 const PUFF: u8 = 20;
 
-/// What a cage has only while it is loaded.
 struct Live {
-    /// The level's id.
+
     dimension: &'static str,
     pos: [i32; 3],
-    /// The cage with its wait, which is not saved: a loaded cage waits its whole delay again.
+
     cage: Option<Cage>,
-    /// The signal a neighbour's change left, until the next tick saves it.
+
     signal: Option<bool>,
 }
 
@@ -48,7 +40,6 @@ fn live() -> MutexGuard<'static, Vec<Live>> {
     LIVE.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Takes what is known of the cage at `pos` out of the list.
 fn take(list: &mut Vec<Live>, dimension: &str, pos: [i32; 3]) -> Option<Live> {
     let index = list
         .iter()
@@ -56,7 +47,6 @@ fn take(list: &mut Vec<Live>, dimension: &str, pos: [i32; 3]) -> Option<Live> {
     Some(list.swap_remove(index))
 }
 
-/// Forgets the cages of `dimension` in `chunk`.
 fn forget_chunk(list: &mut Vec<Live>, dimension: &str, chunk: [i32; 2]) {
     list.retain(|live| {
         let [x, _, z] = live.pos;
@@ -64,12 +54,10 @@ fn forget_chunk(list: &mut Vec<Live>, dimension: &str, chunk: [i32; 2]) {
     });
 }
 
-/// Forgets the cages of `dimension`.
 fn forget_level(list: &mut Vec<Live>, dimension: &str) {
     list.retain(|live| live.dimension != dimension);
 }
 
-/// Forgets a cage whose block is gone, however it went.
 pub fn block_changed(level: &dyn LevelHost, event: &BlockChangedEvent) {
     if event.old.block() == event.new.block() || level.state_block(event.old) != Some(ID) {
         return;
@@ -82,13 +70,10 @@ pub fn chunk_unload(event: &ChunkUnloadEvent<'_>) {
     forget_chunk(&mut live(), event.dimension, event.chunk);
 }
 
-/// A closing world tells only this, not its chunks' unloads.
 pub fn level_unload(event: &LevelUnloadEvent<'_>) {
     forget_level(&mut live(), event.dimension);
 }
 
-/// The cage as saved, with the wait of the one in memory if that is still the same cage, and with
-/// the signal read since.
 fn current(saved: Cage, live: Option<Live>) -> Cage {
     let Some(live) = live else {
         return saved;
@@ -102,8 +87,6 @@ fn current(saved: Cage, live: Option<Live>) -> Cage {
     cage
 }
 
-/// Puts a shard's mob into the cage at `pos`; the next tick makes a wave, unless a signal stops
-/// it. False if there is no cage.
 pub fn fill(host: &mut dyn ServerHost, pos: [i32; 3], mob: &str, special: bool, tier: u32) -> bool {
     let Some(mut game) = Game::new(host) else {
         return false;
@@ -134,13 +117,11 @@ pub fn fill(host: &mut dyn ServerHost, pos: [i32; 3], mob: &str, special: bool, 
     true
 }
 
-/// Whether a player is near enough for a cage of tier 1 or 2.
 fn player_near(game: &Game, pos: [i32; 3]) -> bool {
     let centre = pos.map(|c| f64::from(c) + 0.5);
     nearest_player(&*game.host, game.level, centre).is_some_and(|d| d < PLAYER_RANGE)
 }
 
-/// Blocks from `at` to the nearest player who is not a spectator.
 fn nearest_player(host: &dyn ServerHost, level: LevelRef, at: [f64; 3]) -> Option<f64> {
     level
         .online_players(host)?
@@ -159,8 +140,6 @@ fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
         .sqrt()
 }
 
-/// The types that count for the crowd of a cage of `kind`: with the kinds whose class extended its
-/// class in the original.
 fn crowd_kinds(kind: &str) -> Vec<&str> {
     let mut kinds = spawned_mobs::counts_as(kind);
     kinds.extend(match kind {
@@ -176,7 +155,6 @@ fn kind_of(host: &dyn ServerHost, entity: EntityRef) -> Option<String> {
     Some(entity.kind(host)?.id(host).to_string())
 }
 
-/// How many mobs of `kinds` are around the cage. A crowd that cannot be read is a full one.
 fn crowd(game: &Game, pos: [i32; 3], kinds: &[&str]) -> u32 {
     let (min, max) = rules::crowd_box(CagePos(pos[0], pos[1], pos[2]));
     let Some(found) = game.level.entities_in(&*game.host, min, max) else {
@@ -188,8 +166,6 @@ fn crowd(game: &Game, pos: [i32; 3], kinds: &[&str]) -> u32 {
     found.into_iter().filter(counts).count() as u32
 }
 
-/// How many living cage-made mobs are near enough to count for the cap. A level that cannot be read
-/// is a full one.
 fn cage_mobs(game: &mut Game, cage: CagePos) -> u32 {
     let Some(all) = game.level.all_entities(&*game.host) else {
         return u32::MAX;
@@ -209,7 +185,6 @@ fn cage_mobs(game: &mut Game, cage: CagePos) -> u32 {
     count
 }
 
-/// A wave's own random, drawn from the level's.
 fn random(game: &mut Game) -> XorShift64 {
     let level = game.level;
     let mut draw = || {
@@ -222,10 +197,8 @@ fn random(game: &mut Game) -> XorShift64 {
     XorShift64::new(seed)
 }
 
-/// The kinds the log was told do not exist.
 static UNKNOWN: Told = Told::new();
 
-/// Makes the mobs of a wave.
 fn run_wave(game: &mut Game, pos: [i32; 3], soul: &Soul, tier: u32, wave: &mut Wave) {
     let kind = spawned_mobs::kind_for(&soul.mob, soul.special);
     let cage = CagePos(pos[0], pos[1], pos[2]);
@@ -234,7 +207,7 @@ fn run_wave(game: &mut Game, pos: [i32; 3], soul: &Soul, tier: u32, wave: &mut W
         if UNKNOWN.first(kind) {
             log::warn!("{ID}: there is no mob {kind}");
         }
-        // Lost like a wave with a full crowd: its tick is not counted either.
+
         wave.next_try(cage, u32::MAX, &mut rng);
         return;
     };
@@ -264,19 +237,18 @@ fn run_wave(game: &mut Game, pos: [i32; 3], soul: &Soul, tier: u32, wave: &mut W
     }
 }
 
-/// One place where a mob is tried, read from the world.
 struct Spot<'a> {
     host: &'a dyn ServerHost,
     level: LevelRef,
     feet: [f64; 3],
     width: f64,
     height: f64,
-    /// The size of the slime or magma cube tried; 1 for any other mob.
+
     slime_size: u32,
 }
 
 impl Spot<'_> {
-    /// The lowest and the highest corner of the mob's box.
+
     fn corners(&self) -> [[f64; 3]; 2] {
         let [x, y, z] = self.feet;
         let half = self.width / 2.0;
@@ -286,12 +258,10 @@ impl Spot<'_> {
         ]
     }
 
-    /// The block the feet are in.
     fn cell(&self) -> [i32; 3] {
         self.feet.map(|c| c.floor() as i32)
     }
 
-    /// The light of a layer at the feet; full where it cannot be read.
     fn light(&self, layer: LightLayer) -> i32 {
         self.level
             .brightness(self.host, layer, self.cell())
@@ -299,13 +269,10 @@ impl Spot<'_> {
     }
 }
 
-/// The sky's light for the spawn rules, where the level's own is `read`. The original's End had
-/// none; today's has it at full strength, which would keep endermen from spawning in the open.
 fn sky_light_in(dimension: &str, read: impl FnOnce() -> i32) -> i32 {
     if dimension == THE_END { 0 } else { read() }
 }
 
-/// The cells a box reaches into.
 fn cells([min, max]: [[f64; 3]; 2]) -> impl Iterator<Item = [i32; 3]> {
     let low = min.map(|c| c.floor() as i32);
     let high = max.map(|c| c.ceil() as i32);
@@ -314,7 +281,6 @@ fn cells([min, max]: [[f64; 3]; 2]) -> impl Iterator<Item = [i32; 3]> {
     })
 }
 
-/// Whether a kind that is no living thing is in a mob's way.
 fn is_obstacle(kind: &str) -> bool {
     matches!(kind, "minecraft:tnt" | "minecraft:falling_block")
         || kind.ends_with("minecart")
@@ -374,8 +340,7 @@ impl Place for Spot<'_> {
     }
 
     fn is_bat_season(&self) -> bool {
-        // The UTC date, as std knows no time zone. The original took the computer's local date;
-        // a few hours' difference at the two ends of the season is accepted.
+
         let now = SystemTime::now().duration_since(UNIX_EPOCH);
         let (month, day) =
             spawn_rules::month_and_day(now.map_or(0, |time| time.as_secs() / 86_400));
@@ -428,9 +393,6 @@ impl Place for Spot<'_> {
     }
 }
 
-/// What a cage gives when its block goes: a shard of its mob with the first soul count of its
-/// tier. The original does not write the special flag, so a wither skeleton cage gives a skeleton
-/// shard.
 fn given_back(cage: &Cage) -> Option<(Soul, u32)> {
     let filling = cage.filling.as_ref()?;
     let soul = Soul {
@@ -440,7 +402,6 @@ fn given_back(cage: &Cage) -> Option<(Soul, u32)> {
     Some((soul, 32 << filling.tier))
 }
 
-/// The cage in a block entity's saved data.
 fn saved(nbt: &Compound) -> Cage {
     Cage::load(&rekkit_core::hooks::ModBlockEntity {
         nbt: bridge::nbt(nbt),
@@ -448,7 +409,6 @@ fn saved(nbt: &Compound) -> Cage {
     })
 }
 
-/// The soul cage's block and block entity.
 struct SoulCage;
 
 #[mod_api::horizon_part]
@@ -479,9 +439,8 @@ impl BlockEntityPart for SoulCage {
         Some(Compound::default())
     }
 
-    /// Placed or loaded anew: whatever stood here before, its wait is over.
     fn block_entity_on_load(&self, host: HostSide, event: &mut BlockEntityOnLoadEvent) {
-        // In single player the client's copy loads in the same process.
+
         if let HostSide::Server(_) = host {
             take(&mut live(), event.level.dimension_id(), event.pos);
         }
@@ -549,8 +508,6 @@ impl BlockEntityPart for SoulCage {
     }
 }
 
-/// Attaches this module's parts. A block entity type's part is its blocks' `BlockPart` too:
-/// attaching it to the block as well is refused, and the game does not start.
 pub fn register(r: &mut dyn Registrar) {
     let entity = r.block_entity_type(NAME).blocks(&[NAME]).build();
     if let Err(error) = r.block_entity_part(&entity, SoulCage) {
@@ -577,14 +534,12 @@ mod tests {
         })
     }
 
-    /// Whether a mob may appear in the cage's next wave.
     fn makes_mobs(cage: &mut Cage) -> bool {
         let mut rng = XorShift64::new(7);
         cage.tick(true)
             .is_some_and(|mut wave| wave.next_try(CagePos(0, 64, 0), 0, &mut rng).is_some())
     }
 
-    /// Open grass under a clear noon sky, with nothing in the way.
     struct Open {
         dimension: &'static str,
     }
@@ -692,7 +647,6 @@ mod tests {
         assert!(list.is_empty());
     }
 
-    /// The cage as it comes back from its saved data.
     fn reloaded(cage: &Cage) -> Cage {
         let mut to = rekkit_core::hooks::ModBlockEntity::default();
         cage.save(&mut to);

@@ -1,5 +1,3 @@
-//! The mobs a soul cage spawns: which type stands for a shard's mob, the mark they carry, and no babies.
-
 use std::cell::Cell;
 
 use mod_api::*;
@@ -17,7 +15,6 @@ const PIGLIN: &str = "minecraft:zombified_piglin";
 
 const MARK: &str = "marked";
 
-/// Whether a cage made the mob. Saved with it; what it splits into is not marked.
 static CAGE_MADE: AttachmentType<bool> = AttachmentType {
     namespace: "oxidized_shards",
     name: "mobcage",
@@ -43,7 +40,6 @@ fn decode_mark(nbt: &Compound) -> Option<bool> {
     }
 }
 
-/// The cage's own types, by path, and the game's type each one copies.
 const TEMPLATES: [(&str, &str); 5] = [
     ("spawned_blaze", "minecraft:blaze"),
     ("spawned_skeleton", "minecraft:skeleton"),
@@ -52,9 +48,6 @@ const TEMPLATES: [(&str, &str); 5] = [
     ("spawned_zombie_villager", "minecraft:zombie_villager"),
 ];
 
-/// Declares the attributes of the cage's own types, all as their templates have them. A type that
-/// only a content file defines has none in the live attribute map, so its equipment cannot change
-/// them.
 pub fn register(r: &mut dyn Registrar) {
     for (path, template) in TEMPLATES {
         if let Err(error) = r.declare_entity_attributes(path, template, vec![]) {
@@ -63,7 +56,6 @@ pub fn register(r: &mut dyn Registrar) {
     }
 }
 
-/// The type a cage spawns for a shard's mob; `special` picks the wither skeleton and the zombie villager.
 pub fn kind_for(mob: &str, special: bool) -> &str {
     match (mob, special) {
         ("minecraft:blaze", _) => BLAZE,
@@ -75,8 +67,6 @@ pub fn kind_for(mob: &str, special: bool) -> &str {
     }
 }
 
-/// The types a cage's limit counts together with `kind`: the original had one type for both skeletons and one for
-/// both zombies.
 pub fn counts_as(kind: &str) -> Vec<&str> {
     match kind {
         SKELETON | WITHER_SKELETON => vec![SKELETON, WITHER_SKELETON],
@@ -86,17 +76,14 @@ pub fn counts_as(kind: &str) -> Vec<&str> {
 }
 
 thread_local! {
-    /// Whether a cage's own mob is being made: its finalization runs inside [`spawn`].
+
     static SPAWNING: Cell<bool> = const { Cell::new(false) };
 }
 
-/// The kinds the log was told are not marked.
 static UNMARKED: Told = Told::new();
-/// The kinds the log was told may despawn.
+
 static MAY_DESPAWN: Told = Told::new();
 
-/// Spawns a marked mob, a slime or magma cube of `slime_size`; with `keep` it never despawns. None
-/// if the game or a mod kept it out.
 pub fn spawn(
     host: &mut dyn ServerHost,
     level: LevelRef,
@@ -107,7 +94,7 @@ pub fn spawn(
 ) -> Option<EntityRef> {
     let pos = [at.x, at.y, at.z];
     let entity = if let Some(size) = slime_size {
-        // Finalizing would draw another size, so it joins from its data, which skips that.
+
         let id = host.summon(level.dimension_id(), kind, pos, slime_data(size, at.yaw))?;
         host.entity(id)?
     } else {
@@ -132,15 +119,13 @@ pub fn spawn(
     Some(entity)
 }
 
-/// Whether a cage made this mob. Stores nothing on one it did not.
 pub fn is_cage_made(host: &mut dyn ServerHost, entity: u32) -> bool {
     CAGE_MADE.has(host, Holder::Entity(entity)).unwrap_or(false)
 }
 
-/// A new slime or magma cube of this size, with the full health of its size.
 fn slime_data(size: u32, yaw: f32) -> Compound {
     let mut nbt = Compound::default();
-    // The game saves one less than the size.
+
     nbt.insert("Size".into(), Tag::Int(size as i32 - 1));
     let health = (size * size) as f32;
     nbt.insert("Health".into(), Tag::Float(health.to_bits()));
@@ -149,8 +134,6 @@ fn slime_data(size: u32, yaw: f32) -> Compound {
     nbt
 }
 
-/// What a cage's zombies are finalized with: adults, on no chicken. A zombified piglin is the
-/// game's own type, so it is one of a cage's only while a cage is `spawning`.
 fn group_for(kind: &str, spawning: bool) -> Option<SpawnGroup> {
     let ours = matches!(kind, ZOMBIE | ZOMBIE_VILLAGER) || (spawning && kind == PIGLIN);
     ours.then_some(SpawnGroup::Zombie {
@@ -160,7 +143,6 @@ fn group_for(kind: &str, spawning: bool) -> Option<SpawnGroup> {
     })
 }
 
-/// A new mob is about to be finalized.
 pub fn finalize_spawn(_: &dyn Host, event: &mut FinalizeSpawnEvent<'_>) -> Flow {
     if let Some(group) = group_for(event.kind, SPAWNING.get()) {
         *event.group = Some(group);

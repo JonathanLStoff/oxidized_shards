@@ -1,5 +1,3 @@
-//! The mod's config file.
-
 use std::sync::atomic::{AtomicI32, Ordering};
 
 use mod_api::*;
@@ -10,15 +8,12 @@ const DEFAULT: i32 = 200;
 
 static BETWEEN_TIERS: AtomicI32 = AtomicI32::new(DEFAULT);
 
-/// Attaches this module's parts.
 pub fn register(_: &mut dyn Registrar) {}
 
-/// The souls a shard gains from a spawner.
 pub fn between_tiers() -> i32 {
     BETWEEN_TIERS.load(Ordering::Relaxed)
 }
 
-/// The text of a new config file.
 fn default_text() -> String {
     format!(
         "\
@@ -30,29 +25,24 @@ between_Tiers = {DEFAULT}
     )
 }
 
-/// The config files the mod keeps.
 pub fn register_configs(_: HostSide, event: &mut RegisterConfigsEvent<'_>) {
     event.configs.push(own_config());
 }
 
-/// `config/oxidized_shards.toml`, a kind the window and a dedicated server both read.
 fn own_config() -> Config {
     let mut config = Config::new(MOD_ID, ConfigKind::Common, &default_text());
     FILE.clone_into(&mut config.file);
     config
 }
 
-/// A registered config was read; every mod hears every config.
 pub fn config_loading(_: HostSide, event: &mut ConfigLoadingEvent<'_>) {
     load(&event.config.mod_id, &event.config.text);
 }
 
-/// A loaded config's file changed on disk.
 pub fn config_reloading(_: HostSide, event: &mut ConfigReloadingEvent<'_>) {
     load(&event.config.mod_id, &event.config.text);
 }
 
-/// Takes the setting from a config's text; another mod's is passed over.
 pub fn load(mod_id: &str, text: &str) {
     if mod_id != MOD_ID {
         return;
@@ -64,8 +54,6 @@ pub fn load(mod_id: &str, text: &str) {
     BETWEEN_TIERS.store(value, Ordering::Relaxed);
 }
 
-/// `between_Tiers` in the `[general]` table of the file's text, or what is
-/// wrong with it.
 fn parse(text: &str) -> Result<i32, String> {
     let mut in_general = false;
     for line in text.lines() {

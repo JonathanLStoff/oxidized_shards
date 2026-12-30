@@ -1,25 +1,19 @@
-//! The soul forge's screen: vanilla's furnace panel with the original's flame and arrow.
-//!
-//! `forge`'s block entity part answers the engine's `screen` and `screen_draw_v2` from here.
-
 use mod_api::*;
 use rekkit_hooks::page::{LABEL, Page};
 
 use crate::forge::{DATA_FUEL, DATA_FUEL_TOTAL, DATA_PROGRESS, DATA_TIME};
 
 const SIZE: [f32; 2] = [176.0, 166.0];
-/// The input, the fuel and the output.
+
 const PLACES: [[f32; 2]; 3] = [[56.0, 17.0], [56.0, 53.0], [116.0, 35.0]];
 
 const PANEL: &str = "minecraft:textures/gui/container/furnace.png";
-// The game keeps the flame and the arrow in sprites of their own, no longer beside the panel.
+
 const FLAME: &str = "minecraft:container/furnace/lit_progress";
 const ARROW: &str = "minecraft:container/furnace/burn_progress";
 
-/// Nothing to attach: the block entity has one part, `forge`'s.
 pub fn register(_: &mut dyn Registrar) {}
 
-/// The screen's size and where its slots are.
 pub fn screen() -> Screen {
     Screen {
         width: SIZE[0],
@@ -33,20 +27,17 @@ pub fn screen() -> Screen {
     }
 }
 
-/// `part` of `whole` on a gauge `length` long, rounded down.
 fn scaled(part: i32, whole: i32, length: i32) -> i32 {
     let filled = i64::from(part) * i64::from(length) / i64::from(whole.max(1));
     filled.clamp(0, i64::from(length)) as i32
 }
 
-/// How high the flame is, of its 14 pixels; `None` without fuel.
 fn flame(data: &[i32]) -> Option<i32> {
     let at = |slot: usize| data.get(slot).copied().unwrap_or(0);
     let fuel = at(DATA_FUEL);
     (fuel > 0).then(|| scaled(fuel, at(DATA_FUEL_TOTAL), 12) + 2)
 }
 
-/// How long the arrow is, of its 24 pixels; `None` without fuel or progress.
 fn arrow(data: &[i32]) -> Option<i32> {
     let at = |slot: usize| data.get(slot).copied().unwrap_or(0);
     let (progress, time) = (at(DATA_PROGRESS), at(DATA_TIME));
@@ -54,12 +45,11 @@ fn arrow(data: &[i32]) -> Option<i32> {
     shown.then(|| (scaled(progress, time, 24) + 1).min(24))
 }
 
-/// Draws the screen from the menu's data slots.
 pub fn draw(event: &mut ScreenDrawV2Event<'_>) {
     let (flame, arrow) = (flame(event.data), arrow(event.data));
     let mut page = Page::new(event.draw, event.origin, PANEL, SIZE);
     if let Some(height) = flame {
-        // It burns down: its foot stays, and its top is cut off.
+
         let (height, cut) = (height as f32, (14 - height) as f32);
         page.sprite(FLAME, [0.0, cut, 14.0, height], [56.0, 36.0 + cut], None);
     }

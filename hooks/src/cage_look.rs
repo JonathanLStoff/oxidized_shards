@@ -1,9 +1,3 @@
-//! How a filled soul cage looks: its mob spinning inside at a third of its size, with smoke and
-//! flame (`TESoulCage#g` on the client, and the vanilla spawner's renderer).
-//!
-//! A model can be kept only where the client may be changed, so the client tick keeps it and the
-//! draw uses it.
-
 use std::collections::HashMap;
 use std::f32::consts::FRAC_PI_2;
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
@@ -16,15 +10,13 @@ use souls::cage::Cage;
 
 use crate::cage::ID;
 
-/// Degrees the mob turns in a tick: the original's angle grows by 4.5454545 and is drawn times 10.
 const TURN: f64 = 45.454_545;
 const TILT: f32 = -30.0;
-/// The height the mob is tilted about.
+
 const PIVOT: f32 = 0.4;
 const SCALE: f32 = 0.4375;
 const WHITE: u32 = 0xFF_FFFF;
 
-/// One model of a mob: vanilla's layer, and its texture under the names it has had.
 struct Coat {
     layer: &'static str,
     textures: &'static [&'static str],
@@ -34,7 +26,6 @@ const fn coat(layer: &'static str, textures: &'static [&'static str]) -> Coat {
     Coat { layer, textures }
 }
 
-/// The models a mob is drawn from; none for a kind that vanilla does not have.
 fn coats(kind: &str) -> &'static [Coat] {
     match kind {
         "minecraft:blaze" => {
@@ -103,7 +94,7 @@ fn coats(kind: &str) -> &'static [Coat] {
                 )]
             }
         }
-        // Without its clear outer cube: a model part is not drawn see-through.
+
         "minecraft:slime" => const { &[coat("minecraft:slime#main", &["entity/slime/slime"])] },
         "minecraft:zombie" => const { &[coat("minecraft:zombie#main", &["entity/zombie/zombie"])] },
         "minecraft:zombie_villager" => {
@@ -185,18 +176,14 @@ fn coats(kind: &str) -> &'static [Coat] {
     }
 }
 
-/// A move in blocks, then a turn about the y axis in degrees.
 type Step = ([f32; 3], f32);
 
-/// Where a mooshroom's mushrooms stand, in its model's frame: two on the back, and one on the head,
-/// whose first step goes to the head's pivot (`MushroomCowMushroomLayer`).
 const MUSHROOMS: [&[Step]; 3] = [
     &[([0.2, -0.35, 0.5], -48.0)],
     &[([0.2, -0.35, 0.5], 42.0), ([0.1, 0.0, -0.6], -48.0)],
     &[([0.0, 0.25, -0.5], 0.0), ([0.0, -0.7, -0.2], -78.0)],
 ];
 
-/// Draws `mushroom` in each of its places on a mooshroom, under the pose of the mob's model.
 fn draw_mushrooms(draw: &mut dyn BlockEntityDrawContext, mushroom: BlockKey) {
     for steps in MUSHROOMS {
         draw.push();
@@ -204,7 +191,7 @@ fn draw_mushrooms(draw: &mut dyn BlockEntityDrawContext, mushroom: BlockKey) {
             draw.translate(by);
             draw.rotate_about([0.0, 1.0, 0.0], degrees, [0.0; 3]);
         }
-        // The model's frame is upside down, a block's is not.
+
         draw.scale([-1.0, -1.0, 1.0]);
         draw.translate([-0.5; 3]);
         draw.block(mushroom, &[]);
@@ -212,7 +199,6 @@ fn draw_mushrooms(draw: &mut dyn BlockEntityDrawContext, mushroom: BlockKey) {
     }
 }
 
-/// Whether the mob holds its arms out in front of it.
 fn reaches(layer: &str) -> bool {
     matches!(
         layer,
@@ -222,7 +208,6 @@ fn reaches(layer: &str) -> bool {
     )
 }
 
-/// The kept models by their layer; None for a layer that could not be kept.
 static KEPT: OnceLock<Mutex<HashMap<&'static str, Option<KeptModel>>>> = OnceLock::new();
 
 fn kept() -> MutexGuard<'static, HashMap<&'static str, Option<KeptModel>>> {
@@ -231,7 +216,6 @@ fn kept() -> MutexGuard<'static, HashMap<&'static str, Option<KeptModel>>> {
         .unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Bakes `layer` and has the game keep it.
 fn keep(host: &mut dyn ClientHost, layer: &str) -> Option<KeptModel> {
     let Some(mut model) = host.bake_layer(layer) else {
         log::warn!("{ID}: there is no model {layer}");
@@ -251,8 +235,6 @@ fn keep(host: &mut dyn ClientHost, layer: &str) -> Option<KeptModel> {
         .ok()
 }
 
-/// The mob drawn in the cage with this data; None for an empty one. It is the one the cage spawns:
-/// the original drew a skeleton for a wither skeleton and a zombie for a zombie villager.
 fn shown(nbt: &Compound) -> Option<String> {
     let cage = Cage::load(&ModBlockEntity {
         nbt: bridge::nbt(nbt),
@@ -267,19 +249,16 @@ fn shown(nbt: &Compound) -> Option<String> {
     Some(kind.to_owned())
 }
 
-/// Degrees the mob has turned at `time` ticks.
 fn turn(time: f64) -> f32 {
     (time * TURN).rem_euclid(360.0) as f32
 }
 
-/// A random point in the block at `pos`.
 fn point(random: &mut XorShift64, pos: [i32; 3]) -> [f64; 3] {
     pos.map(|c| f64::from(c) + (random.next_u64() >> 40) as f64 / f64::from(1 << 24))
 }
 
 static RANDOM: Mutex<XorShift64> = Mutex::new(XorShift64::new(0));
 
-/// The soul cage on the client.
 struct CageLook {
     smoke: ParticleKey,
     flame: ParticleKey,
@@ -334,7 +313,7 @@ impl BlockEntityPart for CageLook {
         draw.rotate_about([1.0, 0.0, 0.0], TILT, [0.0; 3]);
         draw.translate([0.0, -PIVOT, 0.0]);
         draw.scale([SCALE; 3]);
-        // A mob's model is upside down, with the ground 24 texels below.
+
         draw.scale([1.0, -1.0, -1.0]);
         draw.translate([0.0, -1.501, 0.0]);
         for coat in coats(&kind) {
@@ -357,7 +336,6 @@ impl BlockEntityPart for CageLook {
     }
 }
 
-/// Attaches this module's parts, to the block entity type `cage` declares.
 pub fn register(r: &mut dyn Registrar) {
     let look = CageLook {
         smoke: r.particle_key("minecraft:smoke"),
@@ -452,7 +430,7 @@ mod tests {
 
     #[test]
     fn the_mushrooms_stand_on_the_mooshroom() {
-        // Down is +y in the model: the back is 2 to 3 texels down, the top of the head at 0 to 1.
+
         let foot = |steps: &[Step]| 16.0 * (steps.iter().map(|(by, _)| by[1]).sum::<f32>() + 0.5);
         let [back, rump, head] = MUSHROOMS.map(foot);
         assert!((2.0..3.0).contains(&back));

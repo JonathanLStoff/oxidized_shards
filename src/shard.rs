@@ -1,10 +1,7 @@
-//! The soul shard: the mob it holds, its souls and its tier.
-
-/// A full shard's souls, and the item's `max_damage`.
 pub const MAX_SOULS: u32 = 1024;
-/// The inventory slots a kill searches: the hotbar and the first slot above it.
+
 pub const SEARCHED_SLOTS: usize = 10;
-/// From this tier a shard fills a cage in every dimension.
+
 pub const ANYWHERE_TIER: u32 = 4;
 
 const SKELETON: &str = "minecraft:skeleton";
@@ -12,17 +9,15 @@ const WITHER_SKELETON: &str = "minecraft:wither_skeleton";
 const ZOMBIE: &str = "minecraft:zombie";
 const ZOMBIE_VILLAGER: &str = "minecraft:zombie_villager";
 
-/// The mob a shard holds. The wither skeleton and the zombie villager are their base mob with
-/// the `special` flag.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Soul {
-    /// The entity type with its namespace.
+
     pub mob: String,
     pub special: bool,
 }
 
 impl Soul {
-    /// The soul a killed mob of type `kind` gives.
+
     pub fn of_kill(kind: &str) -> Self {
         let (mob, special) = match kind {
             WITHER_SKELETON => (SKELETON, true),
@@ -35,7 +30,6 @@ impl Soul {
         }
     }
 
-    /// The entity type this soul came from. The flag means nothing on a mob without a special form.
     pub fn kind(&self) -> &str {
         match (self.mob.as_str(), self.special) {
             (SKELETON, true) => WITHER_SKELETON,
@@ -45,38 +39,32 @@ impl Soul {
     }
 }
 
-/// The souls in a shard with this damage value.
 pub fn souls(damage: i32) -> u32 {
     MAX_SOULS - (damage.max(0) as u32).min(MAX_SOULS)
 }
 
-/// The damage value of a shard with this many souls.
 pub fn damage(souls: u32) -> i32 {
     (MAX_SOULS - souls.min(MAX_SOULS)) as i32
 }
 
-/// `floor(log2(souls)) - 5`, at least 0.
 pub fn tier(souls: u32) -> u32 {
     souls.checked_ilog2().unwrap_or(0).saturating_sub(5)
 }
 
-/// The damage value after `gained` more souls; a full shard stays full.
 pub fn add(damage_now: i32, gained: u32) -> i32 {
     damage(souls(damage_now).saturating_add(gained))
 }
 
-/// Where a mob's shard may fill a cage below [`ANYWHERE_TIER`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Home {
     Nether,
     End,
-    /// Every dimension but the Nether and the End.
+
     Elsewhere,
-    /// The mob is on no list.
+
     None,
 }
 
-/// Whether a shard of this tier may fill a cage in `dimension` (its id, `minecraft:the_nether`).
 pub fn may_fill(tier: u32, home: Home, dimension: &str) -> bool {
     if tier == 0 {
         return false;
@@ -92,29 +80,26 @@ pub fn may_fill(tier: u32, home: Home, dimension: &str) -> bool {
     home == here
 }
 
-/// What an inventory slot holds, as far as a kill cares.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Slot {
-    /// Nothing, or an item that is no shard.
+
     Other,
-    /// Blank soul shards.
+
     Blank,
-    /// A soul shard, `None` while it is untyped.
+
     Shard(Option<Soul>),
 }
 
-/// How the picked slot takes the kill.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pick {
-    /// One blank shard is used up for a new soul shard.
+
     Blank,
-    /// The shard takes the mob's type and the souls.
+
     Untyped,
-    /// The shard gains the souls.
+
     Same,
 }
 
-/// The first of slots 0 to 9 that takes a kill of `soul`. A full shard takes it too.
 pub fn pick(slots: &[Slot], soul: &Soul) -> Option<(usize, Pick)> {
     slots
         .iter()
@@ -131,13 +116,10 @@ pub fn pick(slots: &[Slot], soul: &Soul) -> Option<(usize, Pick)> {
         })
 }
 
-/// Whether a shard of `soul` absorbs a spawner of `spawner_kind`. The original compares the base
-/// mob only, so a wither skeleton shard absorbs a skeleton spawner.
 pub fn absorbs(soul: &Soul, spawner_kind: &str) -> bool {
     !spawner_kind.is_empty() && soul.mob == spawner_kind
 }
 
-/// The tooltip's lines below the mob's name: the tier, and the souls if there are any.
 pub fn tooltip(souls: u32) -> Vec<String> {
     let mut lines = vec![format!("Tier: {}", tier(souls))];
     if souls > 0 {
@@ -261,7 +243,7 @@ mod tests {
 
     #[test]
     fn a_full_shard_takes_the_kill_and_gains_nothing() {
-        // The search does not see the souls: the full shard in slot 0 is picked, and stays full.
+
         let slots = [held("minecraft:pig"), held("minecraft:pig")];
         assert_eq!(
             pick(&slots, &Soul::of_kill("minecraft:pig")),

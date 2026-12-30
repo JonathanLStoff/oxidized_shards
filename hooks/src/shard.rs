@@ -1,5 +1,3 @@
-//! The soul shard item.
-
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
@@ -17,24 +15,21 @@ pub const GIVES_SOULS: &str = "oxidized_shards:gives_souls";
 const CUSTOM_DATA: &str = "minecraft:custom_data";
 const MOB: &str = "mobtype";
 const SPECIAL: &str = "specialmob";
-/// A tooltip line's colour, its opacity in the top byte: without it the line is invisible.
+
 const GREY: u32 = 0xFFAA_AAAA;
 
 static ITEM: OnceLock<ItemKey> = OnceLock::new();
 
-/// Attaches this module's parts.
 pub fn register(r: &mut dyn Registrar) {
     let item = r.item_key(ID);
     ITEM.get_or_init(|| item);
     r.item_part(item, Shard);
 }
 
-/// Whether the stack is a soul shard.
 pub fn is_shard(stack: &ItemStack) -> bool {
     ITEM.get() == Some(&stack.item())
 }
 
-/// The mob a shard holds, `None` while it is untyped.
 pub fn read(stack: &ItemStack) -> Option<Soul> {
     soul_in(&bridge::custom_data(stack))
 }
@@ -48,7 +43,6 @@ fn soul_in(data: &HashMap<String, String>) -> Option<Soul> {
     })
 }
 
-/// A shard of `soul` with this many souls.
 pub fn stack_of(soul: &Soul, souls: u32) -> Option<ItemStack> {
     let mut stack = ItemStack::new(*ITEM.get()?, 1)?;
     if !set_soul(&mut stack, soul) {
@@ -58,7 +52,6 @@ pub fn stack_of(soul: &Soul, souls: u32) -> Option<ItemStack> {
     Some(stack)
 }
 
-/// Types the shard and keeps the rest of it (its name, its souls). False if it was not written.
 pub fn set_soul(stack: &mut ItemStack, soul: &Soul) -> bool {
     let mut patch = Compound::default();
     patch.insert(CUSTOM_DATA.into(), Tag::Compound(data_of(soul)));
@@ -78,7 +71,6 @@ fn data_of(soul: &Soul) -> Compound {
     data
 }
 
-/// Where the mob's shard fills a cage below tier 4, by the entity type tags.
 pub fn home(host: &dyn Host, soul: &Soul) -> Home {
     let tagged = |tag| host.entity_type_in_tag(soul.kind(), tag);
     if tagged(HOME_NETHER) {
@@ -92,17 +84,14 @@ pub fn home(host: &dyn Host, soul: &Soul) -> Home {
     }
 }
 
-/// The stack's damage as the rules take it.
 pub fn damage(stack: &ItemStack) -> i32 {
     i32::try_from(stack.damage()).unwrap_or(i32::MAX)
 }
 
-/// The translation key of an entity type's name.
 fn name_key(kind: &str) -> String {
     format!("entity.{}", kind.replacen(':', ".", 1))
 }
 
-/// The tooltip of a shard with this many souls: its mob's name, if it has one, then the rules' lines.
 fn lines(soul: Option<&Soul>, souls: u32) -> Vec<(Text, u32)> {
     let name = soul.map(|soul| Text::translate(name_key(soul.kind()), Vec::new()));
     let rest = rules::tooltip(souls).into_iter().map(Text::literal);
@@ -112,12 +101,10 @@ fn lines(soul: Option<&Soul>, souls: u32) -> Vec<(Text, u32)> {
         .collect()
 }
 
-/// Whether the shard takes a spawner of `kind`: its base mob's, or its special form's own.
 fn takes(soul: &Soul, kind: &str) -> bool {
     rules::absorbs(soul, kind) || soul.kind() == kind
 }
 
-/// The mob a spawner's saved data makes next.
 fn spawner_mob(data: &Compound) -> Option<String> {
     let Some(Tag::Compound(next)) = data.get(&"SpawnData".into()) else {
         return None;
@@ -135,8 +122,6 @@ struct Shard;
 
 #[mod_api::horizon_part]
 impl ItemPart for Shard {
-    // The two refusals below are for the crafting grid and the grindstone. An anvil asks neither:
-    // it combines two shards by vanilla's rule, as the original's did.
 
     fn tooltip(&self, _: &dyn ClientHost, event: &mut TooltipEvent<'_>) {
         let souls = rules::souls(damage(event.stack));
@@ -151,8 +136,6 @@ impl ItemPart for Shard {
         event.can_repair = false;
     }
 
-    /// A click that fills a cage is used; any other, on a spawner too, counts as not handled, as in
-    /// the original.
     fn use_on(&self, host: HostSide, event: &mut UseOnEvent<'_>) -> Option<InteractionResult> {
         match host {
             HostSide::Server(host) => {
@@ -168,7 +151,6 @@ impl ItemPart for Shard {
     }
 }
 
-/// The mob and tier the clicked cage takes from this shard, `None` if it is no cage or refuses.
 fn filling(host: &dyn Host, event: &UseOnEvent<'_>) -> Option<(Soul, u32)> {
     let soul = read(event.stack)?;
     let dimension = host.dimension();
@@ -179,7 +161,6 @@ fn filling(host: &dyn Host, event: &UseOnEvent<'_>) -> Option<(Soul, u32)> {
     rules::may_fill(tier, home(host, &soul), dimension).then_some((soul, tier))
 }
 
-/// Fills the cage and uses up the shard, which a creative player keeps. False if nothing was filled.
 fn fill_cage(host: &mut dyn ServerHost, event: &UseOnEvent<'_>, soul: &Soul, tier: u32) -> bool {
     if !cage::fill(host, event.pos, &soul.mob, soul.special, tier) {
         return false;
@@ -193,7 +174,6 @@ fn fill_cage(host: &mut dyn ServerHost, event: &UseOnEvent<'_>, soul: &Soul, tie
     true
 }
 
-/// Puts `stack` in the hand that clicked, `None` to empty it.
 fn set_hand(
     host: &mut dyn ServerHost,
     event: &UseOnEvent<'_>,
@@ -213,7 +193,6 @@ fn set_hand(
     Some(())
 }
 
-/// A typed shard on a spawner of its mob: the spawner goes and the shard gains souls.
 fn absorb(host: &mut dyn ServerHost, event: &UseOnEvent<'_>) -> Option<()> {
     let soul = read(event.stack)?;
     let dimension = host.dimension();
@@ -241,7 +220,6 @@ fn absorb(host: &mut dyn ServerHost, event: &UseOnEvent<'_>) -> Option<()> {
     set_hand(host, event, Some(stack))
 }
 
-/// The damage value of a shard that took a spawner: the config says how many souls that gives.
 fn absorbed(damage_now: i32) -> i32 {
     let gained = u32::try_from(settings::between_tiers()).unwrap_or(0);
     rules::add(damage_now, gained)
@@ -278,7 +256,6 @@ mod tests {
         }
     }
 
-    /// The one test that changes the setting, as all of them share it.
     #[test]
     fn a_spawner_gives_the_souls_the_config_says() {
         let after = |souls| rules::souls(absorbed(rules::damage(souls)));

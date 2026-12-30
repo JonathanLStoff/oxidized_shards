@@ -1,59 +1,46 @@
-//! The soul forge: makes the shards and the corrupted materials.
-//!
-//! [`Forge::tick`] is one tick of the original's `TESoulForge`. The recipe of what lies in the
-//! input is handed in, so nothing here knows an item but the fuel.
-
 use rekkit_core::hooks::ModBlockEntity;
 use rekkit_core::inventory::{Inventory, ItemStack};
 
-/// The three slots, in the order of the screen and of the save.
 pub const INPUT: usize = 0;
 pub const FUEL: usize = 1;
 pub const OUTPUT: usize = 2;
 pub const SLOTS: usize = 3;
 
-/// The only thing the forge burns, and how many ticks one lasts.
 pub const FUEL_ITEM: &str = "oxidized_shards:corrupted_essence";
 pub const FUEL_TICKS: u32 = 1600;
 
-/// The most the forge holds in a slot, whatever the item allows.
 const SLOT_LIMIT: u32 = 64;
 
-/// Height of the full flame and width of the full arrow, in pixels.
 pub const FLAME_HEIGHT: u32 = 14;
 pub const ARROW_WIDTH: u32 = 24;
 
-/// What one item of the input becomes, and in how many ticks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Smelt {
-    /// The output with its count.
+
     pub output: ItemStack,
     pub ticks: u32,
 }
 
-/// What a tick changed that others must hear of.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Changed {
-    /// A slot's content.
+
     pub slots: bool,
-    /// Whether the forge is lit: [`Forge::is_lit`] says which way.
+
     pub lit: bool,
 }
 
-/// A soul forge's state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Forge {
     pub inventory: Inventory,
-    /// Ticks of fuel left.
+
     pub fuel: u32,
-    /// Ticks the last essence gave.
+
     pub fuel_total: u32,
-    /// Ticks the input has been smelted.
+
     pub progress: u32,
-    /// Ticks the input needs, 0 without a recipe.
+
     pub input_time: u32,
-    /// Whether the fuel ended in the last tick as it finished a smelt: the front is lit still.
-    /// Not saved, as the next tick settles it.
+
     afterglow: bool,
 }
 
@@ -71,13 +58,11 @@ impl Default for Forge {
 }
 
 impl Forge {
-    /// Whether the front is lit: while there is fuel, and in the tick that ends it by finishing a
-    /// smelt. The next tick lights new fuel or goes dark.
+
     pub fn is_lit(&self) -> bool {
         self.fuel > 0 || self.afterglow
     }
 
-    /// One tick. `recipe` is that of the item now in the input slot, `None` if it has none.
     pub fn tick(&mut self, recipe: Option<&Smelt>) -> Changed {
         let was_lit = self.is_lit();
         self.afterglow = false;
@@ -88,15 +73,12 @@ impl Forge {
         }
     }
 
-    /// The tick's steps in the original's order; true if a slot changed.
     fn step(&mut self, recipe: Option<&Smelt>) -> bool {
         let burning = self.fuel > 0;
         let recipe = recipe.filter(|_| self.inventory.slots[INPUT].is_some());
         self.input_time = recipe.map_or(0, |r| r.ticks);
         self.fuel = self.fuel.saturating_sub(1);
 
-        // The port's one change: the original only gave up progress without an input, so more
-        // than a swapped input's time never finished.
         if self.progress > self.input_time {
             self.progress = 0;
         }
@@ -108,7 +90,7 @@ impl Forge {
         if burning {
             self.progress = (self.progress + 1).min(self.input_time);
             if self.progress == self.input_time {
-                // Fuel that ends in this tick is only replaced in the next.
+
                 self.finish(&recipe.output);
                 self.afterglow = self.fuel == 0;
                 return true;
@@ -124,7 +106,6 @@ impl Forge {
         lit
     }
 
-    /// Whether the output slot takes all of `made`.
     fn has_room(&self, made: &ItemStack) -> bool {
         match &self.inventory.slots[OUTPUT] {
             None => true,
@@ -141,7 +122,6 @@ impl Forge {
         self.inventory.insert_into_slots(made.clone(), &[OUTPUT]);
     }
 
-    /// Burns one essence; false if there is none.
     fn light(&mut self) -> bool {
         let essence = self.inventory.slots[FUEL]
             .as_ref()
@@ -154,7 +134,6 @@ impl Forge {
         essence
     }
 
-    /// Height of the flame on the screen, grown up from its bottom edge; 0 when out.
     pub fn flame_height(&self) -> u32 {
         if self.fuel == 0 {
             return 0;
@@ -167,7 +146,6 @@ impl Forge {
         (self.fuel.min(total) * 12 / total + 2).min(FLAME_HEIGHT)
     }
 
-    /// Width of the arrow on the screen, grown to the right; 0 when the fuel is out.
     pub fn arrow_width(&self) -> u32 {
         if self.fuel == 0 {
             return 0;
@@ -176,7 +154,6 @@ impl Forge {
         (self.progress.min(time) * ARROW_WIDTH / time + 1).min(ARROW_WIDTH)
     }
 
-    /// Writes the slots and the four counters, under the original's names.
     pub fn save(&self, to: &mut ModBlockEntity) {
         to.items = self.inventory.slots.clone();
         for (name, value) in [
@@ -189,7 +166,6 @@ impl Forge {
         }
     }
 
-    /// Reads what [`Forge::save`] wrote; what is missing or unreadable is empty or 0.
     pub fn load(from: &ModBlockEntity) -> Self {
         let number = |name: &str| {
             from.nbt
@@ -288,7 +264,7 @@ mod tests {
         assert_eq!(count(&f, OUTPUT), 21);
         let last = tick(&mut f);
         assert_eq!((count(&f, OUTPUT), count(&f, INPUT)), (24, 1));
-        // The front goes dark a tick after the fuel ends.
+
         assert!(last.slots && !last.lit && f.is_lit());
         assert_eq!((f.fuel, f.flame_height()), (0, 0));
         assert!(tick(&mut f).lit && !f.is_lit());

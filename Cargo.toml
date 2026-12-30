@@ -5,9 +5,7 @@ edition = "2021"
 authors = ["Taylor Gratzer (@Nickardson)", "Jonathan Stoff (@JonathanLStoff)", "Rekkit Contributors"]
 description = "Oxidized Shards: collect mobs' souls in a shard and build tiered spawners from it, for Rekkit."
 license = "MIT"
-repository = "https://github.com/JonathanLStoff/oxidized_shards"
-
-[dependencies]
+repository = "https://github.com/JonathanLStoff/oxidized_shards"[dependencies]
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 rekkit_core = { path = "../../crates/rekkit_core" }
