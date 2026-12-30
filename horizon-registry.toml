@@ -8,5 +8,5 @@ description = """
 
 Rust port of **Soul Shards** by ShadwDrgn.
 """
-authors = ["Rekkit Contributors"]
+authors = ["Taylor Gratzer (@Nickardson)", "Jonathan Stoff (@JonathanLStoff)", "Rekkit Contributors"]
 license = "MIT"
