@@ -6,5 +6,6 @@
   "original_id": "soul_shards",
   "original_display_name": "Soul Shards",
   "human_approved_at": "2026-12-29",
-  "standalone_repo": "https://github.com/JonathanLStoff/oxidized_shards"
+  "standalone_repo": "https://github.com/JonathanLStoff/oxidized_shards",
+  "asset_status": "ready"
 }
