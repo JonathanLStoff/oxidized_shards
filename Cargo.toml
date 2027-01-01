@@ -1,6 +1,6 @@
 [package]
 name = "oxidized_shards"
-version = "0.1.23"
+version = "0.1.24"
 edition = "2021"
 authors = ["Taylor Gratzer (@Nickardson)", "Jonathan Stoff (@JonathanLStoff)", "Rekkit Contributors"]
 description = "Oxidized Shards: collect mobs' souls in a shard and build tiered spawners from it, for Rekkit."
