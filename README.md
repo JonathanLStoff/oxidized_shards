@@ -11,6 +11,10 @@ Collect the souls of the mobs you kill in a shard, then put it in a soul cage to
 
 Install `oxidized_shards` from the **Horizon Launcher** Mods browser or download the latest `.hmod` release from [Releases](https://github.com/JonathanLStoff/oxidized_shards/releases/latest) and place it in `horizon-native-mods/`.
 
+## Original Mod
+
+Based on [Soul Shards](https://github.com/ShadwDrgn/SoulShards) by ShadwDrgn.
+
 ## Contributors
 
 - **Taylor Gratzer** ([@Nickardson](https://github.com/Nickardson))
