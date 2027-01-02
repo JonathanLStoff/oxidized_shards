@@ -4,8 +4,11 @@ Collect the souls of the mobs you kill in a shard, then put it in a soul cage to
 
 ## Screenshots
 
-![01_blocks_showcase](screenshots/01_blocks_showcase.jpg)
-![02_creative_inventory](screenshots/02_creative_inventory.png)
+![Soul cage at work](screenshots/01_soul_cage_at_work.jpg)
+![Spawner room](screenshots/02_spawner_room.jpg)
+![Soul cage](screenshots/03_soul_cage.jpg)
+![Soul forge](screenshots/04_soul_forge.jpg)
+![Soul crystal](screenshots/05_soul_crystal.jpg)
 
 ## Installing
 
